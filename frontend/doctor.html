@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Doctor Dashboard — MediScript</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="dashboard">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">💊</div>
+      <div><h2>MediScript</h2><p>Doctor Portal</p></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sb-avatar">D</div>
+      <div class="sidebar-user-info">
+        <div class="name" id="sb-name">Doctor</div>
+        <div class="role">🩺 Physician</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">Main</div>
+      <div class="nav-item active" onclick="showSection('overview')"><span class="nav-icon">📊</span> Overview</div>
+      <div class="nav-item" onclick="showSection('patients')"><span class="nav-icon">👥</span> Patients</div>
+      <div class="nav-item" onclick="showSection('prescriptions')"><span class="nav-icon">📋</span> All Prescriptions</div>
+      <div class="nav-section-title">Tools</div>
+      <div class="nav-item" onclick="showSection('new-rx')"><span class="nav-icon">✏️</span> New Prescription</div>
+      <div class="nav-item" onclick="showSection('history')"><span class="nav-icon">🕓</span> History</div>
+    </nav>
+    <div class="sidebar-logout">
+      <div class="nav-item" onclick="logout()"><span class="nav-icon">🚪</span> Logout</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Overview</div>
+        <div class="topbar-subtitle" id="topbar-sub">Welcome back, Doctor</div>
+      </div>
+      <div class="topbar-right">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="patient-search" placeholder="Search patients..." oninput="filterPatients(this.value)"/>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="showSection('new-rx')">+ New Prescription</button>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- OVERVIEW -->
+      <section id="sec-overview">
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue">👥</div>
+            <div class="stat-info"><div class="value" id="stat-patients">—</div><div class="label">Total Patients</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green">✅</div>
+            <div class="stat-info"><div class="value" id="stat-active">—</div><div class="label">Active Prescriptions</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange">📋</div>
+            <div class="stat-info"><div class="value" id="stat-total-rx">—</div><div class="label">Total Prescriptions</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple">🗄️</div>
+            <div class="stat-info"><div class="value" id="stat-archived">—</div><div class="label">Archived</div></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">👥 Recent Patients</div><div class="card-subtitle">Click to write prescription</div></div>
+            </div>
+            <div class="patient-list" id="overview-patient-list">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">📋 Recent Prescriptions</div><div class="card-subtitle">Last 5 prescriptions issued</div></div>
+            </div>
+            <div id="overview-recent-rx">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PATIENTS -->
+      <section id="sec-patients" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">👥 All Patients</div><div class="card-subtitle">Select a patient to manage prescription</div></div>
+          </div>
+          <div class="patient-list" id="full-patient-list">
+            <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading patients...</h3></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NEW PRESCRIPTION -->
+      <section id="sec-new-rx" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">👤 Select Patient</div><div class="card-subtitle">Choose who to prescribe for</div></div>
+            </div>
+            <div class="form-group">
+              <label>Search Patient</label>
+              <input type="text" id="rx-patient-search" placeholder="Type patient name..." oninput="filterRxPatients(this.value)"/>
+            </div>
+            <div class="patient-list" id="rx-patient-list" style="max-height:380px;overflow-y:auto;">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">✏️ Prescription Form</div></div>
+            </div>
+            <div id="no-patient-selected" class="empty-state">
+              <div class="empty-icon">👈</div>
+              <h3>Select a patient first</h3>
+              <p>Choose from the left panel</p>
+            </div>
+            <div id="rx-form-content" class="hidden">
+              <div id="selected-patient-info" style="margin-bottom:1rem;padding:1rem;background:var(--bg);border-radius:var(--radius);">
+              </div>
+              <div id="active-rx-warning" class="warning-banner hidden">
+                <div class="warn-icon">⚠️</div>
+                <div class="warn-text">This patient has an <strong>active prescription</strong>. Saving will <strong>deactivate</strong> the current one and create a new active prescription.</div>
+              </div>
+              <div class="form-group">
+                <label>Diagnosis / Condition</label>
+                <input type="text" id="rx-diagnosis" placeholder="e.g. Hypertension, Flu"/>
+              </div>
+              <div class="form-group">
+                <label>Medication *</label>
+                <input type="text" id="rx-medication" placeholder="e.g. Amoxicillin 500mg"/>
+              </div>
+              <div class="grid-2" style="gap:0.8rem;">
+                <div class="form-group">
+                  <label>Dosage *</label>
+                  <input type="text" id="rx-dosage" placeholder="e.g. 1 tablet"/>
+                </div>
+                <div class="form-group">
+                  <label>Frequency</label>
+                  <select id="rx-frequency">
+                    <option>Once daily</option>
+                    <option>Twice daily</option>
+                    <option>Three times daily</option>
+                    <option>Every 8 hours</option>
+                    <option>As needed</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Duration *</label>
+                <input type="text" id="rx-duration" placeholder="e.g. 7 days, 2 weeks"/>
+              </div>
+              <div class="form-group">
+                <label>Special Instructions</label>
+                <textarea id="rx-instructions" placeholder="e.g. Take with food, avoid alcohol..."></textarea>
+              </div>
+              <div id="rx-error" class="alert alert-error hidden"></div>
+              <div id="rx-success" class="alert alert-success hidden"></div>
+              <button class="btn btn-success btn-full" id="rx-submit-btn" onclick="submitPrescription()">
+                💊 Save & Activate Prescription
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALL PRESCRIPTIONS -->
+      <section id="sec-prescriptions" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">📋 All Prescriptions</div></div>
+            <select id="rx-filter" onchange="loadAllPrescriptions()" style="padding:0.4rem 0.8rem;border:2px solid var(--border);border-radius:var(--radius);font-family:inherit;font-size:0.85rem;">
+              <option value="">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Archived Only</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Patient</th><th>Medication</th><th>Dosage</th><th>Duration</th><th>Status</th><th>Date</th></tr></thead>
+              <tbody id="all-rx-tbody">
+                <tr><td colspan="6" class="text-center text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section id="sec-history" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">🕓 Prescription History</div><div class="card-subtitle">Patient-wise timeline</div></div>
+          </div>
+          <div class="form-group">
+            <label>Select Patient</label>
+            <select id="history-patient-select" onchange="loadPatientHistory()" style="padding:0.6rem 1rem;border:2px solid var(--border);border-radius:var(--radius);font-family:inherit;">
+              <option value="">— Select a patient —</option>
+            </select>
+          </div>
+          <div id="history-content">
+            <div class="empty-state">
+              <div class="empty-icon">🕓</div>
+              <h3>Select a patient to view history</h3>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let allPatients = [];
+let selectedPatientId = null;
+let selectedPatientName = '';
+
+// Allow running the UI directly from disk (`file:///...`) by routing `/api/*`.
+if (location.protocol === 'file:') {
+  const API_HOST = 'http://localhost:5000';
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return originalFetch(API_HOST + input, init);
+    }
+    return originalFetch(input, init);
+  };
+}
+
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+const token = localStorage.getItem('token');
+
+if (!token || localStorage.getItem('role') !== 'doctor') {
+  window.location.href = 'index.html';
+}
+
+const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+
+document.getElementById('sb-name').textContent = user.name || 'Doctor';
+document.getElementById('sb-avatar').textContent = (user.name || 'D')[0].toUpperCase();
+
+function showSection(id) {
+  document.querySelectorAll('.main-content section').forEach(s => s.classList.add('hidden'));
+  document.getElementById(`sec-${id}`).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const titles = { overview:'Overview', patients:'Patients', 'new-rx':'New Prescription', prescriptions:'All Prescriptions', history:'History' };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  if (id === 'prescriptions') loadAllPrescriptions();
+  if (id === 'new-rx') renderRxPatientList();
+  if (id === 'history') populateHistorySelect();
+}
+
+async function fetchPatients() {
+  try {
+    const res = await fetch('/api/users/patients', { headers });
+    const data = await res.json();
+    allPatients = data.patients || [];
+    renderOverviewPatients();
+    renderFullPatientList();
+    renderRxPatientList();
+    populateHistorySelect();
+    loadStats();
+  } catch (e) { showToast('Failed to load patients', 'error'); }
+}
+
+async function loadStats() {
+  try {
+    const res = await fetch('/api/prescriptions/all', { headers });
+    const data = await res.json();
+    const rxs = data.prescriptions || [];
+    const active = rxs.filter(r => r.status === 'active').length;
+    document.getElementById('stat-patients').textContent = allPatients.length;
+    document.getElementById('stat-active').textContent = active;
+    document.getElementById('stat-total-rx').textContent = rxs.length;
+    document.getElementById('stat-archived').textContent = rxs.filter(r => r.status === 'inactive').length;
+    renderRecentRx(rxs.slice(0, 5));
+  } catch (e) {}
+}
+
+function renderOverviewPatients() {
+  const el = document.getElementById('overview-patient-list');
+  if (!allPatients.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><h3>No patients yet</h3></div>'; return; }
+  el.innerHTML = allPatients.slice(0, 6).map(p => patientItemHTML(p)).join('');
+}
+
+function renderFullPatientList() {
+  const el = document.getElementById('full-patient-list');
+  if (!allPatients.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><h3>No patients found</h3></div>'; return; }
+  el.innerHTML = allPatients.map(p => patientItemHTML(p)).join('');
+}
+
+function renderRxPatientList(filter = '') {
+  const el = document.getElementById('rx-patient-list');
+  const filtered = filter ? allPatients.filter(p => p.name.toLowerCase().includes(filter.toLowerCase())) : allPatients;
+  if (!filtered.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><h3>No patients found</h3></div>'; return; }
+  el.innerHTML = filtered.map(p => `
+    <div class="patient-item ${selectedPatientId === p._id ? 'selected' : ''}" onclick="selectPatient('${p._id}','${p.name}')">
+      <div class="patient-avatar">${p.name[0]}</div>
+      <div class="patient-info">
+        <div class="pname">${p.name}</div>
+        <div class="pmeta">${p.profile?.age ? p.profile.age + ' yrs' : ''} ${p.profile?.gender ? '• ' + p.profile.gender : ''}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function patientItemHTML(p) {
+  return `
+    <div class="patient-item" onclick="selectPatientAndGo('${p._id}','${p.name}')">
+      <div class="patient-avatar">${p.name[0]}</div>
+      <div class="patient-info">
+        <div class="pname">${p.name}</div>
+        <div class="pmeta">${p.profile?.age ? p.profile.age + ' yrs' : ''} ${p.profile?.bloodGroup ? '• ' + p.profile.bloodGroup : ''}</div>
+      </div>
+      <div class="patient-status"><span class="badge badge-patient">Patient</span></div>
+    </div>`;
+}
+
+function selectPatientAndGo(id, name) {
+  selectPatient(id, name);
+  showSection('new-rx');
+}
+
+async function selectPatient(id, name) {
+  selectedPatientId = id;
+  selectedPatientName = name;
+  document.querySelectorAll('.patient-item').forEach(el => el.classList.remove('selected'));
+
+  document.getElementById('no-patient-selected').classList.add('hidden');
+  document.getElementById('rx-form-content').classList.remove('hidden');
+  document.getElementById('selected-patient-info').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="patient-avatar" style="width:44px;height:44px;font-size:1rem;">${name[0]}</div>
+      <div><div style="font-weight:700;">${name}</div><div class="text-muted text-sm">Patient ID: ${id.slice(-6)}</div></div>
+    </div>`;
+
+  // Check active prescription
+  try {
+    const res = await fetch(`/api/prescriptions/active/${id}`, { headers });
+    const data = await res.json();
+    const warn = document.getElementById('active-rx-warning');
+    warn.classList.toggle('hidden', !data.prescription);
+  } catch (e) {}
+  renderRxPatientList(document.getElementById('rx-patient-search').value);
+}
+
+function filterPatients(v) { renderFullPatientList(); }
+function filterRxPatients(v) { renderRxPatientList(v); }
+
+async function submitPrescription() {
+  if (!selectedPatientId) { showToast('Please select a patient first', 'error'); return; }
+  const medication = document.getElementById('rx-medication').value.trim();
+  const dosage = document.getElementById('rx-dosage').value.trim();
+  const duration = document.getElementById('rx-duration').value.trim();
+  const instructions = document.getElementById('rx-instructions').value.trim();
+  const diagnosis = document.getElementById('rx-diagnosis').value.trim();
+  const frequency = document.getElementById('rx-frequency').value;
+
+  if (!medication || !dosage || !duration) {
+    document.getElementById('rx-error').textContent = '⚠️ Medication, Dosage, and Duration are required.';
+    document.getElementById('rx-error').classList.remove('hidden');
+    return;
+  }
+
+  const btn = document.getElementById('rx-submit-btn');
+  btn.innerHTML = '<span class="spinner"></span> Saving...';
+  btn.disabled = true;
+  document.getElementById('rx-error').classList.add('hidden');
+  document.getElementById('rx-success').classList.add('hidden');
+
+  try {
+    const res = await fetch('/api/prescriptions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ patientId: selectedPatientId, medication, dosage, duration, instructions, diagnosis, frequency })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message);
+
+    const successEl = document.getElementById('rx-success');
+    successEl.textContent = '✅ ' + data.message;
+    successEl.classList.remove('hidden');
+    showToast('Prescription saved for ' + selectedPatientName, 'success');
+
+    // Clear form
+    ['rx-medication','rx-dosage','rx-duration','rx-instructions','rx-diagnosis'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('active-rx-warning').classList.add('hidden');
+    loadStats();
+  } catch (err) {
+    document.getElementById('rx-error').textContent = '⚠️ ' + err.message;
+    document.getElementById('rx-error').classList.remove('hidden');
+  } finally {
+    btn.innerHTML = '💊 Save & Activate Prescription';
+    btn.disabled = false;
+  }
+}
+
+async function loadAllPrescriptions() {
+  const filter = document.getElementById('rx-filter').value;
+  try {
+    const res = await fetch('/api/prescriptions/all', { headers });
+    const data = await res.json();
+    let rxs = data.prescriptions || [];
+    if (filter) rxs = rxs.filter(r => r.status === filter);
+    const tbody = document.getElementById('all-rx-tbody');
+    if (!rxs.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No prescriptions found.</td></tr>'; return; }
+    tbody.innerHTML = rxs.map(r => `
+      <tr>
+        <td><strong>${r.patientId?.name || '—'}</strong></td>
+        <td>${r.medication}</td>
+        <td>${r.dosage}</td>
+        <td>${r.duration}</td>
+        <td><span class="rx-badge ${r.status}">${r.status === 'active' ? '🟢 Active' : '🔘 Archived'}</span></td>
+        <td>${new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
+      </tr>`).join('');
+  } catch (e) { showToast('Failed to load prescriptions', 'error'); }
+}
+
+function populateHistorySelect() {
+  const sel = document.getElementById('history-patient-select');
+  sel.innerHTML = '<option value="">— Select a patient —</option>' +
+    allPatients.map(p => `<option value="${p._id}">${p.name}</option>`).join('');
+}
+
+async function loadPatientHistory() {
+  const pid = document.getElementById('history-patient-select').value;
+  const el = document.getElementById('history-content');
+  if (!pid) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🕓</div><h3>Select a patient</h3></div>'; return; }
+  el.innerHTML = '<div class="text-center text-muted" style="padding:2rem;">Loading...</div>';
+  try {
+    const res = await fetch(`/api/prescriptions/${pid}`, { headers });
+    const data = await res.json();
+    const rxs = data.prescriptions || [];
+    if (!rxs.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><h3>No prescriptions yet</h3></div>'; return; }
+    el.innerHTML = '<div class="timeline">' + rxs.map(r => `
+      <div class="timeline-item ${r.status}">
+        <div class="${r.status === 'active' ? 'prescription-card-active' : 'prescription-card-inactive'}">
+          <div class="rx-header">
+            <div class="rx-medication">${r.medication}</div>
+            <span class="rx-badge ${r.status}">${r.status === 'active' ? '🟢 Active' : '🔘 Archived'}</span>
+          </div>
+          <div class="rx-details">
+            <div class="rx-detail-item"><div class="rx-detail-label">Dosage</div><div class="rx-detail-value">${r.dosage}</div></div>
+            <div class="rx-detail-item"><div class="rx-detail-label">Frequency</div><div class="rx-detail-value">${r.frequency}</div></div>
+            <div class="rx-detail-item"><div class="rx-detail-label">Duration</div><div class="rx-detail-value">${r.duration}</div></div>
+            <div class="rx-detail-item"><div class="rx-detail-label">Doctor</div><div class="rx-detail-value">${r.doctorId?.name || '—'}</div></div>
+          </div>
+          ${r.instructions ? `<div style="margin-top:.8rem;font-size:.85rem;color:var(--text-secondary);">📝 ${r.instructions}</div>` : ''}
+          <div style="margin-top:.6rem;font-size:.78rem;color:var(--text-light);">📅 ${new Date(r.createdAt).toLocaleString('en-IN')}</div>
+        </div>
+      </div>`).join('') + '</div>';
+  } catch (e) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">❌</div><h3>Error loading history</h3></div>'; }
+}
+
+function renderRecentRx(rxs) {
+  const el = document.getElementById('overview-recent-rx');
+  if (!rxs.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><h3>No prescriptions yet</h3></div>'; return; }
+  el.innerHTML = rxs.map(r => `
+    <div style="display:flex;align-items:center;gap:10px;padding:.7rem 0;border-bottom:1px solid var(--border);">
+      <div style="width:36px;height:36px;background:#eff6ff;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;">💊</div>
+      <div style="flex:1;">
+        <div style="font-weight:600;font-size:.88rem;">${r.medication}</div>
+        <div class="text-muted text-sm">${r.patientId?.name || '—'} • ${new Date(r.createdAt).toLocaleDateString('en-IN')}</div>
+      </div>
+      <span class="rx-badge ${r.status}" style="font-size:.7rem;">${r.status}</span>
+    </div>`).join('');
+}
+
+function logout() {
+  localStorage.clear();
+  window.location.href = 'index.html';
+}
+
+function showToast(msg, type = 'success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span> ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// Init
+fetchPatients();
+</script>
+</body>
+</html>

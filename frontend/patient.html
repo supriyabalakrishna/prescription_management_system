@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Patient Dashboard — MediScript</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="dashboard">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">💊</div>
+      <div><h2>MediScript</h2><p>Patient Portal</p></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sb-avatar">P</div>
+      <div class="sidebar-user-info">
+        <div class="name" id="sb-name">Patient</div>
+        <div class="role">🤒 Patient</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">My Health</div>
+      <div class="nav-item active" onclick="showSection('dashboard')"><span class="nav-icon">🏠</span> Dashboard</div>
+      <div class="nav-item" onclick="showSection('prescription')"><span class="nav-icon">✅</span> Active Rx</div>
+      <div class="nav-item" onclick="showSection('history')"><span class="nav-icon">🕓</span> History</div>
+      <div class="nav-item" onclick="showSection('profile')"><span class="nav-icon">👤</span> My Profile</div>
+    </nav>
+    <div class="sidebar-logout">
+      <div class="nav-item" onclick="logout()"><span class="nav-icon">🚪</span> Logout</div>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Dashboard</div>
+        <div class="topbar-subtitle">Your health at a glance</div>
+      </div>
+      <div class="topbar-right">
+        <div style="display:flex;align-items:center;gap:8px;background:var(--bg);padding:.5rem 1rem;border-radius:var(--radius);font-size:.85rem;color:var(--text-secondary);">
+          📅 <span id="today-date"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- DASHBOARD -->
+      <section id="sec-dashboard">
+        <!-- Active Prescription Hero -->
+        <div id="active-rx-hero" style="margin-bottom:1.5rem;">
+          <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading your prescription...</h3></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📊 Health Summary</div>
+            </div>
+            <div id="health-summary">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🕓 Recent History</div>
+            </div>
+            <div id="recent-history">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVE PRESCRIPTION -->
+      <section id="sec-prescription" class="hidden">
+        <div class="card" style="max-width:680px;margin:0 auto;">
+          <div class="card-header">
+            <div class="card-title">💊 Your Active Prescription</div>
+          </div>
+          <div id="active-rx-detail">
+            <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section id="sec-history" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">📋 Prescription History</div><div class="card-subtitle">All your past and current prescriptions</div></div>
+          </div>
+          <div id="history-content">
+            <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="sec-profile" class="hidden">
+        <div class="card" style="max-width:560px;margin:0 auto;">
+          <div class="card-header">
+            <div class="card-title">👤 My Profile</div>
+          </div>
+          <div id="profile-content">
+            <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+const token = localStorage.getItem('token');
+
+// Allow running the UI directly from disk (`file:///...`) by routing `/api/*`.
+if (location.protocol === 'file:') {
+  const API_HOST = 'http://localhost:5000';
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return originalFetch(API_HOST + input, init);
+    }
+    return originalFetch(input, init);
+  };
+}
+
+if (!token || localStorage.getItem('role') !== 'patient') {
+  window.location.href = 'index.html';
+}
+
+const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+const patientId = user.id;
+
+document.getElementById('sb-name').textContent = user.name || 'Patient';
+document.getElementById('sb-avatar').textContent = (user.name || 'P')[0].toUpperCase();
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+function showSection(id) {
+  document.querySelectorAll('.main-content section').forEach(s => s.classList.add('hidden'));
+  document.getElementById(`sec-${id}`).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const titles = { dashboard: 'My Dashboard', prescription: 'Active Prescription', history: 'Prescription History', profile: 'My Profile' };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  if (id === 'history') loadHistory();
+  if (id === 'profile') loadProfile();
+  if (id === 'prescription') loadActivePrescriptionDetail();
+}
+
+let activeRx = null;
+let allRxs = [];
+
+async function init() {
+  await loadActivePrescription();
+  await loadAllPrescriptions();
+}
+
+function getVisibleSectionId() {
+  const visible = document.querySelector('.content-area section:not(.hidden)');
+  return visible ? visible.id : null;
+}
+
+async function refreshRealtimeUI() {
+  const visibleSectionId = getVisibleSectionId();
+  const prevActiveId = activeRx?._id || null;
+
+  // Refresh state
+  await loadActivePrescription();
+  await loadAllPrescriptions();
+
+  // Re-render the visible section using the refreshed state
+  if (visibleSectionId === 'sec-prescription') {
+    loadActivePrescriptionDetail();
+  } else if (visibleSectionId === 'sec-history') {
+    const el = document.getElementById('history-content');
+    renderHistoryList(el);
+  }
+
+  // UX: notify patient if their active prescription was updated.
+  if (visibleSectionId === 'sec-dashboard' || visibleSectionId === 'sec-prescription') {
+    if (activeRx?._id && prevActiveId && activeRx._id !== prevActiveId) {
+      showToast('✅ Active prescription updated', 'success');
+    }
+  }
+}
+
+function startRealtimePolling() {
+  // "Real-time" UX: poll for updates so patients see new prescriptions without refresh.
+  setInterval(() => {
+    refreshRealtimeUI().catch(() => {});
+  }, 5000);
+}
+
+async function loadActivePrescription() {
+  try {
+    const res = await fetch(`/api/prescriptions/active/${patientId}`, { headers });
+    const data = await res.json();
+    activeRx = data.prescription;
+    renderActiveHero();
+    renderHealthSummary();
+  } catch(e) {}
+}
+
+async function loadAllPrescriptions() {
+  try {
+    const res = await fetch(`/api/prescriptions/${patientId}`, { headers });
+    const data = await res.json();
+    allRxs = data.prescriptions || [];
+    renderRecentHistory();
+  } catch(e) {}
+}
+
+function renderActiveHero() {
+  const el = document.getElementById('active-rx-hero');
+  if (!activeRx) {
+    el.innerHTML = `
+      <div class="card" style="border:2px dashed var(--border);text-align:center;padding:2rem;">
+        <div style="font-size:2rem;margin-bottom:1rem;">💤</div>
+        <h3 style="color:var(--text-secondary);">No Active Prescription</h3>
+        <p class="text-muted">Your doctor hasn't issued a prescription yet. Please consult your healthcare provider.</p>
+      </div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="prescription-card-active">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
+        <div>
+          <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--success);font-weight:700;margin-bottom:.3rem;">✅ Active Prescription</div>
+          <div style="font-size:1.6rem;font-weight:800;color:var(--text-primary);">${activeRx.medication}</div>
+          <div style="color:var(--text-secondary);font-size:.9rem;">${activeRx.diagnosis ? '🏥 ' + activeRx.diagnosis : ''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:.78rem;color:var(--text-secondary);">Prescribed by</div>
+          <div style="font-weight:700;font-size:.95rem;">Dr. ${activeRx.doctorId?.name || '—'}</div>
+          <div style="font-size:.78rem;color:var(--text-secondary);">${activeRx.doctorId?.specialization || ''}</div>
+        </div>
+      </div>
+      <div class="rx-details" style="grid-template-columns:repeat(4,1fr);">
+        <div class="rx-detail-item"><div class="rx-detail-label">Dosage</div><div class="rx-detail-value">${activeRx.dosage}</div></div>
+        <div class="rx-detail-item"><div class="rx-detail-label">Frequency</div><div class="rx-detail-value">${activeRx.frequency}</div></div>
+        <div class="rx-detail-item"><div class="rx-detail-label">Duration</div><div class="rx-detail-value">${activeRx.duration}</div></div>
+        <div class="rx-detail-item"><div class="rx-detail-label">Issued On</div><div class="rx-detail-value">${new Date(activeRx.createdAt).toLocaleDateString('en-IN')}</div></div>
+      </div>
+      ${activeRx.instructions ? `<div style="margin-top:1rem;background:rgba(255,255,255,.6);border-radius:var(--radius);padding:.8rem 1rem;font-size:.88rem;">
+        <strong>📝 Instructions:</strong> ${activeRx.instructions}
+      </div>` : ''}
+    </div>`;
+}
+
+function loadActivePrescriptionDetail() {
+  const el = document.getElementById('active-rx-detail');
+  if (!activeRx) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">💤</div><h3>No active prescription</h3><p>Consult your doctor for a prescription.</p></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div style="padding:.5rem 0;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;padding:1rem;background:var(--bg);border-radius:var(--radius);">
+        <div style="width:50px;height:50px;background:linear-gradient(135deg,var(--success),#059669);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">💊</div>
+        <div>
+          <div style="font-weight:800;font-size:1.2rem;">${activeRx.medication}</div>
+          <span class="rx-badge active">🟢 Currently Active</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        ${field('🏥 Diagnosis', activeRx.diagnosis || 'N/A')}
+        ${field('💊 Dosage', activeRx.dosage)}
+        ${field('🔄 Frequency', activeRx.frequency)}
+        ${field('⏱️ Duration', activeRx.duration)}
+        ${field('🩺 Doctor', 'Dr. ' + (activeRx.doctorId?.name || '—'))}
+        ${field('📅 Issued', new Date(activeRx.createdAt).toLocaleDateString('en-IN'))}
+      </div>
+      ${activeRx.instructions ? `<div style="margin-top:1rem;padding:1rem;background:#f0fdf4;border-radius:var(--radius);border:1px solid #bbf7d0;font-size:.9rem;"><strong>📝 Special Instructions</strong><br/>${activeRx.instructions}</div>` : ''}
+    </div>`;
+}
+
+function field(label, value) {
+  return `<div style="background:var(--bg);padding:.8rem 1rem;border-radius:var(--radius);">
+    <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-secondary);font-weight:600;margin-bottom:.3rem;">${label}</div>
+    <div style="font-weight:600;font-size:.95rem;">${value}</div>
+  </div>`;
+}
+
+function renderHealthSummary() {
+  const el = document.getElementById('health-summary');
+  el.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:.8rem;">
+      <div style="display:flex;align-items:center;gap:12px;padding:.8rem;background:${activeRx ? '#f0fdf4' : '#fef2f2'};border-radius:var(--radius);">
+        <div style="font-size:1.5rem;">${activeRx ? '✅' : '⚠️'}</div>
+        <div>
+          <div style="font-weight:600;">${activeRx ? 'Active Prescription' : 'No Active Prescription'}</div>
+          <div class="text-muted text-sm">${activeRx ? activeRx.medication : 'No current medication'}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:.8rem;background:var(--bg);border-radius:var(--radius);">
+        <div style="font-size:1.5rem;">📋</div>
+        <div>
+          <div style="font-weight:600;">${allRxs.length} Total Prescriptions</div>
+          <div class="text-muted text-sm">${allRxs.filter(r=>r.status==='inactive').length} archived</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:.8rem;background:var(--bg);border-radius:var(--radius);">
+        <div style="font-size:1.5rem;">🩺</div>
+        <div>
+          <div style="font-weight:600;">${activeRx ? 'Dr. ' + (activeRx.doctorId?.name || '—') : 'No assigned doctor'}</div>
+          <div class="text-muted text-sm">${activeRx?.doctorId?.specialization || ''}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderRecentHistory() {
+  const el = document.getElementById('recent-history');
+  const recent = allRxs.slice(0, 4);
+  if (!recent.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><h3>No history yet</h3></div>'; return; }
+  el.innerHTML = recent.map(r => `
+    <div style="display:flex;align-items:center;gap:10px;padding:.7rem 0;border-bottom:1px solid var(--border);">
+      <span class="rx-badge ${r.status}" style="flex-shrink:0;">${r.status}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.medication}</div>
+        <div class="text-muted text-sm">${new Date(r.createdAt).toLocaleDateString('en-IN')}</div>
+      </div>
+    </div>`).join('');
+}
+
+async function loadHistory() {
+  const el = document.getElementById('history-content');
+  if (allRxs.length) {
+    renderHistoryList(el);
+    return;
+  }
+  el.innerHTML = '<div class="text-center text-muted" style="padding:2rem;">Loading...</div>';
+  try {
+    const res = await fetch(`/api/prescriptions/${patientId}`, { headers });
+    const data = await res.json();
+    allRxs = data.prescriptions || [];
+    renderHistoryList(el);
+  } catch(e) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">❌</div><h3>Could not load history</h3></div>'; }
+}
+
+function renderHistoryList(el) {
+  if (!allRxs.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><h3>No prescriptions found</h3></div>'; return; }
+  el.innerHTML = '<div class="timeline">' + allRxs.map(r => `
+    <div class="timeline-item ${r.status}">
+      <div class="${r.status === 'active' ? 'prescription-card-active' : 'prescription-card-inactive'}">
+        <div class="rx-header">
+          <div class="rx-medication">${r.medication}</div>
+          <span class="rx-badge ${r.status}">${r.status === 'active' ? '🟢 Active' : '🔘 Archived'}</span>
+        </div>
+        <div class="rx-details">
+          <div class="rx-detail-item"><div class="rx-detail-label">Dosage</div><div class="rx-detail-value">${r.dosage}</div></div>
+          <div class="rx-detail-item"><div class="rx-detail-label">Frequency</div><div class="rx-detail-value">${r.frequency}</div></div>
+          <div class="rx-detail-item"><div class="rx-detail-label">Duration</div><div class="rx-detail-value">${r.duration}</div></div>
+          <div class="rx-detail-item"><div class="rx-detail-label">Doctor</div><div class="rx-detail-value">Dr. ${r.doctorId?.name || '—'}</div></div>
+        </div>
+        ${r.instructions ? `<div style="margin-top:.8rem;font-size:.85rem;color:var(--text-secondary);">📝 ${r.instructions}</div>` : ''}
+        <div style="margin-top:.5rem;font-size:.78rem;color:var(--text-light);">📅 ${new Date(r.createdAt).toLocaleString('en-IN')}</div>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+async function loadProfile() {
+  const el = document.getElementById('profile-content');
+  try {
+    const res = await fetch('/api/me', { headers });
+    const data = await res.json();
+    const u = data.user;
+    const p = data.patientProfile || {};
+    el.innerHTML = `
+      <div style="text-align:center;padding:1.5rem 0 1rem;">
+        <div class="sidebar-avatar" style="width:72px;height:72px;font-size:1.8rem;margin:0 auto 1rem;">${u.name[0]}</div>
+        <div style="font-size:1.3rem;font-weight:800;">${u.name}</div>
+        <div class="text-muted">${u.email}</div>
+        <span class="badge badge-patient" style="margin-top:.5rem;">Patient</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem;">
+        ${field('🎂 Age', p.age ? p.age + ' years' : 'N/A')}
+        ${field('⚧ Gender', p.gender || 'N/A')}
+        ${field('🩸 Blood Group', p.bloodGroup || 'N/A')}
+        ${field('📞 Contact', p.contactNumber || 'N/A')}
+      </div>
+      ${p.medicalHistory ? `<div style="margin-top:1rem;padding:1rem;background:var(--bg);border-radius:var(--radius);">
+        <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-secondary);font-weight:600;margin-bottom:.4rem;">📋 Medical History</div>
+        <div style="font-size:.9rem;">${p.medicalHistory}</div>
+      </div>` : ''}
+      ${p.allergies?.length ? `<div style="margin-top:.8rem;padding:1rem;background:#fef2f2;border-radius:var(--radius);border:1px solid #fecaca;">
+        <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--danger);font-weight:600;margin-bottom:.4rem;">⚠️ Known Allergies</div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;">${p.allergies.map(a => `<span class="badge badge-danger">${a}</span>`).join('')}</div>
+      </div>` : ''}`;
+  } catch(e) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">❌</div><h3>Could not load profile</h3></div>'; }
+}
+
+function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+function showToast(msg, type = 'success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span> ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+init().then(startRealtimePolling);
+</script>
+</body>
+</html>

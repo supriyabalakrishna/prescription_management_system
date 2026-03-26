@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Admin Dashboard — MediScript</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="dashboard">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">💊</div>
+      <div><h2>MediScript</h2><p>Admin Console</p></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sb-avatar">A</div>
+      <div class="sidebar-user-info">
+        <div class="name" id="sb-name">Admin</div>
+        <div class="role">⚙️ Administrator</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-title">Management</div>
+      <div class="nav-item active" onclick="showSection('overview')"><span class="nav-icon">📊</span> Overview</div>
+      <div class="nav-item" onclick="showSection('users')"><span class="nav-icon">👥</span> User Management</div>
+      <div class="nav-item" onclick="showSection('logs')"><span class="nav-icon">📜</span> System Logs</div>
+      <div class="nav-item" onclick="showSection('prescriptions')"><span class="nav-icon">💊</span> All Prescriptions</div>
+    </nav>
+    <div class="sidebar-logout">
+      <div class="nav-item" onclick="logout()"><span class="nav-icon">🚪</span> Logout</div>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">System Overview</div>
+        <div class="topbar-subtitle">Administrator Console</div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-danger btn-sm" onclick="confirmClearLogs()">🗑 Clear Logs</button>
+        <button class="btn btn-primary btn-sm" onclick="refreshAll()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- OVERVIEW -->
+      <section id="sec-overview">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue">👥</div>
+            <div class="stat-info"><div class="value" id="stat-users">—</div><div class="label">Total Users</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple">🩺</div>
+            <div class="stat-info"><div class="value" id="stat-doctors">—</div><div class="label">Doctors</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green">🤒</div>
+            <div class="stat-info"><div class="value" id="stat-patients">—</div><div class="label">Patients</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange">💊</div>
+            <div class="stat-info"><div class="value" id="stat-rx">—</div><div class="label">Prescriptions</div></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">📜 Recent Activity</div></div>
+            <div id="overview-logs">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading logs...</h3></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">👥 Recent Users</div></div>
+            <div id="overview-users">
+              <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading users...</h3></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- USERS -->
+      <section id="sec-users" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">👥 User Management</div><div class="card-subtitle">Manage all system accounts</div></div>
+            <div style="display:flex;gap:.5rem;align-items:center;">
+              <select id="user-filter" onchange="loadUsers()" style="padding:.4rem .8rem;border:2px solid var(--border);border-radius:var(--radius);font-family:inherit;font-size:.85rem;">
+                <option value="">All Roles</option>
+                <option value="doctor">Doctors</option>
+                <option value="patient">Patients</option>
+                <option value="admin">Admins</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Action</th></tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOGS -->
+      <section id="sec-logs" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">📜 System Logs</div><div class="card-subtitle" id="log-count">All activity records</div></div>
+            <div style="display:flex;gap:.5rem;">
+              <input type="text" id="log-search" placeholder="Filter logs..." oninput="filterLogs(this.value)"
+                style="padding:.4rem .8rem;border:2px solid var(--border);border-radius:var(--radius);font-size:.85rem;"/>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Timestamp</th><th>User</th><th>Role</th><th>Action</th><th>Details</th></tr>
+              </thead>
+              <tbody id="logs-tbody">
+                <tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALL PRESCRIPTIONS -->
+      <section id="sec-prescriptions" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">💊 All Prescriptions</div></div>
+            <select id="admin-rx-filter" onchange="loadAdminPrescriptions()" style="padding:.4rem .8rem;border:2px solid var(--border);border-radius:var(--radius);font-family:inherit;font-size:.85rem;">
+              <option value="">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Archived Only</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Patient</th><th>Doctor</th><th>Medication</th><th>Dosage</th><th>Duration</th><th>Status</th><th>Date</th></tr>
+              </thead>
+              <tbody id="admin-rx-tbody">
+                <tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- Confirm modal -->
+<div id="confirm-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">⚠️ Confirm Action</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <p id="modal-message" style="color:var(--text-secondary);margin-bottom:1.5rem;line-height:1.6;"></p>
+    <div style="display:flex;gap:.8rem;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+const token = localStorage.getItem('token');
+
+// Allow running the UI directly from disk (`file:///...`) by routing `/api/*`.
+if (location.protocol === 'file:') {
+  const API_HOST = 'http://localhost:5000';
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return originalFetch(API_HOST + input, init);
+    }
+    return originalFetch(input, init);
+  };
+}
+if (!token || localStorage.getItem('role') !== 'admin') window.location.href = 'index.html';
+
+const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+document.getElementById('sb-name').textContent = user.name || 'Admin';
+document.getElementById('sb-avatar').textContent = (user.name || 'A')[0].toUpperCase();
+
+let allLogs = [];
+let allUsers = [];
+
+function showSection(id) {
+  document.querySelectorAll('.main-content section').forEach(s => s.classList.add('hidden'));
+  document.getElementById(`sec-${id}`).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const titles = { overview:'System Overview', users:'User Management', logs:'System Logs', prescriptions:'All Prescriptions' };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  if (id === 'users') loadUsers();
+  if (id === 'logs') loadLogs();
+  if (id === 'prescriptions') loadAdminPrescriptions();
+}
+
+async function init() {
+  await loadStats();
+  await loadOverviewLogs();
+  await loadOverviewUsers();
+}
+
+async function loadStats() {
+  try {
+    const [usersRes, rxRes] = await Promise.all([
+      fetch('/api/users', { headers }),
+      fetch('/api/prescriptions/all', { headers })
+    ]);
+    const usersData = await usersRes.json();
+    const rxData = await rxRes.json();
+    const users = usersData.users || [];
+    const rxs = rxData.prescriptions || [];
+    document.getElementById('stat-users').textContent = users.length;
+    document.getElementById('stat-doctors').textContent = users.filter(u => u.role === 'doctor').length;
+    document.getElementById('stat-patients').textContent = users.filter(u => u.role === 'patient').length;
+    document.getElementById('stat-rx').textContent = rxs.length;
+    allUsers = users;
+  } catch(e) {}
+}
+
+async function loadOverviewLogs() {
+  try {
+    const res = await fetch('/api/logs?limit=8', { headers });
+    const data = await res.json();
+    const logs = data.logs || [];
+    const el = document.getElementById('overview-logs');
+    if (!logs.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📜</div><h3>No logs yet</h3></div>'; return; }
+    el.innerHTML = logs.map(l => `
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:.6rem 0;border-bottom:1px solid var(--border);">
+        <span class="badge ${roleBadge(l.userRole)}" style="flex-shrink:0;">${l.userRole || '?'}</span>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:.85rem;">${l.action}</div>
+          <div class="text-muted text-sm">${l.userName || 'Unknown'} • ${new Date(l.timestamp).toLocaleString('en-IN')}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function loadOverviewUsers() {
+  const el = document.getElementById('overview-users');
+  if (!allUsers.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><h3>No users</h3></div>'; return; }
+  el.innerHTML = allUsers.slice(0, 6).map(u => `
+    <div style="display:flex;align-items:center;gap:10px;padding:.6rem 0;border-bottom:1px solid var(--border);">
+      <div class="sidebar-avatar" style="width:32px;height:32px;font-size:.8rem;flex-shrink:0;">${u.name[0]}</div>
+      <div style="flex:1;">
+        <div style="font-weight:600;font-size:.88rem;">${u.name}</div>
+        <div class="text-muted text-sm">${u.email}</div>
+      </div>
+      <span class="badge ${roleBadge(u.role)}">${u.role}</span>
+    </div>`).join('');
+}
+
+async function loadUsers() {
+  const filter = document.getElementById('user-filter').value;
+  try {
+    const res = await fetch('/api/users', { headers });
+    const data = await res.json();
+    let users = data.users || [];
+    if (filter) users = users.filter(u => u.role === filter);
+    const tbody = document.getElementById('users-tbody');
+    if (!users.length) { tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No users found.</td></tr>'; return; }
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td><div style="display:flex;align-items:center;gap:8px;">
+          <div class="sidebar-avatar" style="width:32px;height:32px;font-size:.75rem;">${u.name[0]}</div>
+          <strong>${u.name}</strong>
+        </div></td>
+        <td class="text-muted">${u.email}</td>
+        <td><span class="badge ${roleBadge(u.role)}">${u.role}</span></td>
+        <td class="text-muted text-sm">${new Date(u.createdAt).toLocaleDateString('en-IN')}</td>
+        <td>${u._id !== user.id ? `<button class="btn btn-danger btn-sm" onclick="confirmDelete('${u._id}','${u.name}')">Delete</button>` : '<span class="text-muted text-sm">You</span>'}</td>
+      </tr>`).join('');
+  } catch(e) { showToast('Failed to load users', 'error'); }
+}
+
+async function loadLogs() {
+  try {
+    const res = await fetch('/api/logs?limit=100', { headers });
+    const data = await res.json();
+    allLogs = data.logs || [];
+    document.getElementById('log-count').textContent = `${allLogs.length} records`;
+    renderLogsTable(allLogs);
+  } catch(e) { showToast('Failed to load logs', 'error'); }
+}
+
+function renderLogsTable(logs) {
+  const tbody = document.getElementById('logs-tbody');
+  if (!logs.length) { tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No logs found.</td></tr>'; return; }
+  tbody.innerHTML = logs.map(l => `
+    <tr>
+      <td class="text-sm text-muted">${new Date(l.timestamp).toLocaleString('en-IN')}</td>
+      <td><strong>${l.userName || '—'}</strong></td>
+      <td><span class="badge ${roleBadge(l.userRole)}">${l.userRole || '?'}</span></td>
+      <td><span style="font-size:.8rem;background:var(--bg);padding:.2rem .6rem;border-radius:6px;font-weight:600;">${l.action}</span></td>
+      <td class="text-muted text-sm">${l.details || '—'}</td>
+    </tr>`).join('');
+}
+
+function filterLogs(v) {
+  const filtered = v ? allLogs.filter(l =>
+    (l.action || '').toLowerCase().includes(v.toLowerCase()) ||
+    (l.userName || '').toLowerCase().includes(v.toLowerCase()) ||
+    (l.details || '').toLowerCase().includes(v.toLowerCase())
+  ) : allLogs;
+  renderLogsTable(filtered);
+}
+
+async function loadAdminPrescriptions() {
+  const filter = document.getElementById('admin-rx-filter').value;
+  try {
+    const res = await fetch('/api/prescriptions/all', { headers });
+    const data = await res.json();
+    let rxs = data.prescriptions || [];
+    if (filter) rxs = rxs.filter(r => r.status === filter);
+    const tbody = document.getElementById('admin-rx-tbody');
+    if (!rxs.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No prescriptions found.</td></tr>'; return; }
+    tbody.innerHTML = rxs.map(r => `
+      <tr>
+        <td><strong>${r.patientId?.name || '—'}</strong></td>
+        <td>${r.doctorId?.name ? 'Dr. ' + r.doctorId.name : '—'}</td>
+        <td>${r.medication}</td>
+        <td>${r.dosage}</td>
+        <td>${r.duration}</td>
+        <td><span class="rx-badge ${r.status}">${r.status === 'active' ? '🟢 Active' : '🔘 Archived'}</span></td>
+        <td class="text-sm text-muted">${new Date(r.createdAt).toLocaleDateString('en-IN')}</td>
+      </tr>`).join('');
+  } catch(e) {}
+}
+
+function roleBadge(role) {
+  const map = { doctor: 'badge-doctor', patient: 'badge-patient', admin: 'badge-admin' };
+  return map[role] || 'badge-secondary';
+}
+
+let pendingAction = null;
+
+function confirmDelete(id, name) {
+  document.getElementById('modal-message').textContent = `Are you sure you want to delete "${name}"? This action cannot be undone.`;
+  document.getElementById('modal-confirm-btn').onclick = () => deleteUser(id);
+  document.getElementById('confirm-modal').classList.remove('hidden');
+}
+
+function confirmClearLogs() {
+  document.getElementById('modal-message').textContent = 'Are you sure you want to clear all system logs? This cannot be undone.';
+  document.getElementById('modal-confirm-btn').onclick = clearLogs;
+  document.getElementById('confirm-modal').classList.remove('hidden');
+}
+
+function closeModal() { document.getElementById('confirm-modal').classList.add('hidden'); }
+
+async function deleteUser(id) {
+  closeModal();
+  try {
+    const res = await fetch(`/api/users/${id}`, { method: 'DELETE', headers });
+    if (!res.ok) throw new Error('Delete failed');
+    showToast('User deleted successfully', 'success');
+    loadUsers();
+    loadStats();
+  } catch(e) { showToast('Failed to delete user', 'error'); }
+}
+
+async function clearLogs() {
+  closeModal();
+  try {
+    await fetch('/api/logs', { method: 'DELETE', headers });
+    showToast('Logs cleared', 'success');
+    allLogs = [];
+    renderLogsTable([]);
+    document.getElementById('overview-logs').innerHTML = '<div class="empty-state"><div class="empty-icon">📜</div><h3>No logs</h3></div>';
+  } catch(e) { showToast('Failed to clear logs', 'error'); }
+}
+
+function refreshAll() { init(); showToast('Data refreshed', 'success'); }
+function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+function showToast(msg, type = 'success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span> ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+init();
+</script>
+</body>
+</html>
